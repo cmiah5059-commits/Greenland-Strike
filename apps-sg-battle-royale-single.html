@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Apps SG – ব্যাটেল রয়্যাল (কাস্টম রুম)</title>
+<style>:root{--bg:#0a1418;--ink:#f4efe0;--accent:#ffb02e;--panel:#18313a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans Bengali",sans-serif}
+body{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;user-select:none}
+.wrap{position:relative;width:100%;max-width:960px}
+canvas{width:100%;aspect-ratio:3/2;border-radius:10px;display:block;background:#123;touch-action:none;cursor:crosshair}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(5,14,18,.94);border-radius:10px;text-align:center;padding:14px;overflow:auto}
+.overlay>*:first-child{margin-top:auto}.overlay>*:last-child{margin-bottom:auto}
+.overlay.hide{display:none}
+.overlay h2{margin:0;font-size:24px}
+.overlay p{margin:0;max-width:62ch;line-height:1.6;font-size:13px}
+.room{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px 12px;align-items:center;background:var(--panel);padding:12px 16px;border-radius:12px;text-align:left;font-size:13px}
+@media(max-width:700px){.room{grid-template-columns:auto 1fr}}
+.room input,.room select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #3d6572;background:#0f2229;color:var(--ink);min-width:130px}
+button{font:inherit;border:0;border-radius:12px;background:var(--accent);color:#2b1700;padding:10px 26px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ctl{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:960px;gap:10px}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px}
+.pad button,.act button{height:48px;font-size:18px;padding:0;background:var(--panel);color:var(--ink);border:1px solid #3d6572;font-weight:400;touch-action:none}
+.pad button:active,.act button:active{background:var(--accent);color:#2b1700}
+.act{display:grid;grid-template-columns:repeat(2,86px);gap:6px}
+.act .fire{background:#c0392b;color:#fff;grid-column:1/-1;height:52px}
+.act .use{grid-column:1/-1;font-size:14px}
+.tools{display:flex;flex-direction:column;gap:6px}
+.tools button{background:var(--panel);color:var(--ink);padding:6px 12px;font-size:14px;font-weight:400}
+.qc{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:960px}.qc button{background:var(--panel);color:var(--ink);padding:6px 10px;font-size:13px;font-weight:400;border:1px solid #3d6572}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="game" width="900" height="600"></canvas>
+  <div class="overlay" id="overlay">
+    <h2 id="ovTitle">ব্যাটেল রয়্যাল – কাস্টম রুম</h2>
+    <p id="ovText">জোন ছোট হচ্ছে। অস্ত্র কুড়ান, গাড়ি চালান, শেষ পর্যন্ত টিকে থাকুন।<br><b>চলা:</b> WASD · <b>গুলি:</b> মাউস ক্লিক · <b>রিলোড:</b> R · <b>মেডকিট:</b> H · <b>গাড়িতে চড়া/নামা:</b> E · <b>বিরতি:</b> P · <b>টিম চ্যাট:</b> 1–4 · <b>জিপলাইন:</b> E</p>
+    <div class="room" id="room">
+      <label for="pname">আপনার নাম</label><input id="pname" maxlength="12" value="Player">
+      <label for="mode">মোড</label><select id="mode"><option value="solo">সিঙ্গেল (একা)</option><option value="duo">ডুয়েল (২ জনের টিম)</option><option value="squad" selected>স্কোয়াড (৪ জনের টিম)</option></select>
+      <label for="total">মোট খেলোয়াড়</label><select id="total"><option value="12">১২ জন</option><option value="24" selected>২৪ জন</option><option value="40">৪০ জন</option><option value="50">৫০ জন</option></select>
+      <label for="veh">গাড়ির সংখ্যা</label><select id="veh"><option value="0">নেই</option><option value="9">কম</option><option value="18" selected>স্বাভাবিক</option><option value="30">বেশি</option></select>
+      <label for="loot">লুট পরিমাণ</label><select id="loot"><option value="0.6">কম</option><option value="1" selected>স্বাভাবিক</option><option value="1.6">বেশি</option></select>
+      <label for="zone">জোন গতি</label><select id="zone"><option value="1.5">ধীর</option><option value="1" selected>স্বাভাবিক</option><option value="0.6">দ্রুত</option></select>
+      <label for="diff">বটের দক্ষতা</label><select id="diff"><option value="0.5">সহজ</option><option value="0.8" selected>মাঝারি</option><option value="1.1">কঠিন</option></select>
+      <label for="sw">শুরুর অস্ত্র</label><select id="sw"><option value="pistol" selected>পিস্তল</option><option value="smg">SMG</option><option value="ar">অ্যাসল্ট রাইফেল</option><option value="shotgun">শটগান</option><option value="sniper">স্নাইপার</option></select>
+      <label for="hp">আপনার HP</label><select id="hp"><option value="100" selected>১০০</option><option value="150">১৫০</option><option value="200">২০০</option></select>
+      <label for="time">সময়</label><select id="time"><option value="day" selected>দিন</option><option value="night">রাত</option></select>
+      <label for="ammo">গুলির সংখ্যা</label><select id="ammo"><option value="lim" selected>সীমিত</option><option value="inf">অসীম</option></select>
+      <label for="lang">ভাষা</label><select id="lang"><option value="bn">বাংলা</option><option value="en">English</option><option value="hi">हिन्दी</option></select>
+    </div>
+    <button id="startBtn">রুমে যোগ দিন</button>
+  </div>
+</div>
+<div class="ctl">
+  <div class="pad">
+    <span></span><button data-k="up" aria-label="উপরে">▲</button><span></span>
+    <button data-k="left" aria-label="বামে">◀</button><button data-k="down" aria-label="নিচে">▼</button><button data-k="right" aria-label="ডানে">▶</button>
+  </div>
+  <div class="tools"><button id="pauseBtn">বিরতি</button><button id="muteBtn">শব্দ: চালু</button></div>
+  <div class="act"><button class="fire" data-k="fire">গুলি</button><button data-k="reload">রিলোড</button><button data-k="heal">মেডকিট</button><button class="use" data-k="use">গাড়িতে চড়ুন / নামুন</button></div>
+</div>
+<script>"use strict";
+const VW=900,VH=600,WORLD=2600;
+const cv=document.getElementById("game"),ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const WEAPONS={
+ pistol:{name:"পিস্তল",dmg:16,rate:.34,mag:12,spd:850,spread:.03,pel:1,life:.7,rel:1,col:"#cfd6dd",len:16},
+ smg:{name:"SMG",dmg:10,rate:.075,mag:30,spd:900,spread:.07,pel:1,life:.65,rel:1.3,col:"#6cd4ff",len:22},
+ ar:{name:"অ্যাসল্ট রাইফেল",dmg:17,rate:.12,mag:30,spd:1100,spread:.04,pel:1,life:1,rel:1.5,col:"#7dff8a",len:30},
+ shotgun:{name:"শটগান",dmg:11,rate:.85,mag:6,spd:800,spread:.2,pel:7,life:.4,rel:1.8,col:"#ffb44d",len:28},
+ sniper:{name:"স্নাইপার",dmg:78,rate:1.25,mag:5,spd:1700,spread:.004,pel:1,life:1.3,rel:2.2,col:"#e08aff",len:40}};
+const RANK={pistol:0,smg:1,shotgun:2,ar:3,sniper:4};
+const VEH={
+ erick:{name:"ই-রিকশা",spd:220,acc:260,turn:2.6,hp:150,len:40,wid:26,col:"#ffd23a",top:"#1f9a4a"},
+ jeep:{name:"জিপ",spd:310,acc:300,turn:2.2,hp:280,len:48,wid:28,col:"#5a7a2c",top:"#3a4a1c"},
+ super:{name:"সুপারকার",spd:500,acc:420,turn:2.5,hp:150,len:54,wid:24,col:"#ff6a00",top:"#16212b"},
+ monster:{name:"মনস্টার ট্রাক",spd:260,acc:240,turn:1.9,hp:450,len:60,wid:42,col:"#d0262c",top:"#16212b",crush:true}};
+const TEAMCOL=["#2f6bd1","#d1432f","#d19a2f","#8a2fd1","#2fd18a","#d12f8a","#6b8a2f","#2fb5d1","#999","#e0e02f"];
+const NAMES=["Rafi","Tanvir","Sumi","Nila","Joy","Arif","Mitu","Sagor","Tania","Rana","Shuvo","Lima","Emon","Ripa","Naim","Popy","Faisal","Mim","Tuhin","Sadia"];
+
+const Sound={a:null,muted:false,
+ tone(f,d,type="square",v=.04,slide=0){if(this.muted)return;try{this.a=this.a||new(window.AudioContext||window.webkitAudioContext)();const o=this.a.createOscillator(),g=this.a.createGain(),n=this.a.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(slide,30),n+d);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(g);g.connect(this.a.destination);o.start();o.stop(n+d)}catch(e){}},
+ shot(k){const w=k==="sniper"?[120,.3,.09]:k==="shotgun"?[150,.2,.08]:[700,.07,.035];this.tone(w[0]*1.5,w[1],"sawtooth",w[2],w[0]*.3)},
+ hit(){this.tone(200,.08,"square",.05,80)},hurt(){this.tone(120,.25,"sawtooth",.08,50)},
+ pick(){this.tone(600,.15,"triangle",.05,1200)},heal(){this.tone(500,.35,"sine",.06,900)},
+ boom(){this.tone(90,.6,"sawtooth",.11,30);this.tone(220,.25,"square",.06,40)},
+ win(){[523,659,784,1046].forEach((f,i)=>setTimeout(()=>this.tone(f,.25,"triangle",.07),i*130))}};
+
+let G=null,W=null,pat=null;
+const K={up:0,down:0,left:0,right:0,fire:0,btn:0},mouse={x:VW/2+100,y:VH/2},cam={x:0,y:0};
+
+/* ---------- ম্যাপ ---------- */
+function inWater(x,y){return W.lakes.some(l=>((x-l.x)/l.rx)**2+((y-l.y)/l.ry)**2<1)}
+function hit(x,y,r,v){
+ if(x<70+r||y<70+r||x>WORLD-70-r||y>WORLD-70-r)return true;
+ if(v)for(const l of W.lakes){const a=(x-l.x)/(l.rx+r),b=(y-l.y)/(l.ry+r);if(a*a+b*b<1)return true}
+ for(const b of W.walls)if(x>b.x-r&&x<b.x+b.w+r&&y>b.y-r&&y<b.y+b.h+r)return true;
+ for(const t of W.trees)if((x-t.x)**2+(y-t.y)**2<(r+t.r*.22)**2)return true;
+ for(const o of W.rocks)if((x-o.x)**2+(y-o.y)**2<(r+o.r)**2)return true;
+ return false}
+function wallHit(x,y){
+ for(const b of W.walls)if(x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h)return true;
+ for(const o of W.rocks)if((x-o.x)**2+(y-o.y)**2<o.r*o.r)return true;
+ return x<0||y<0||x>WORLD||y>WORLD}
+function inBld(x,y,m){return W.bld.some(b=>x>b.x-m&&x<b.x+b.w+m&&y>b.y-m&&y<b.y+b.h+m)}
+function free(r){for(let i=0;i<300;i++){const x=rand(120,WORLD-120),y=rand(120,WORLD-120);if(!hit(x,y,r)&&!inBld(x,y,r)&&!inWater(x,y))return{x,y}}return{x:WORLD/2,y:WORLD/2}}
+function mkWorld(){
+ W={lakes:[],bld:[],walls:[],trees:[],rocks:[]};
+ for(let i=0;i<3;i++)W.lakes.push({x:rand(500,2100),y:rand(500,2100),rx:rand(110,190),ry:rand(80,130)});
+ const roofs=[["#b5533c","#7e3526"],["#4f7fa8","#2f4f6e"],["#a89a4f","#6e6430"]];
+ for(let i=0,n=0;i<16&&n<500;n++){
+  const w=rand(110,170),h=rand(90,130),x=rand(150,WORLD-300),y=rand(150,WORLD-250);
+  if(W.lakes.some(l=>Math.abs(x+w/2-l.x)<l.rx+w&&Math.abs(y+h/2-l.y)<l.ry+h)||W.bld.some(b=>Math.abs(b.x-x)<b.w+w+20&&Math.abs(b.y-y)<b.h+h+20))continue;
+  const T=8,d=18;
+  [[x,y,w,T],[x,y,T,h],[x+w-T,y,T,h],[x,y+h-T,w/2-d,T],[x+w/2+d,y+h-T,w/2-d,T]].forEach(r=>W.walls.push({x:r[0],y:r[1],w:r[2],h:r[3]}));
+  W.bld.push({x,y,w,h,a:1,roof:roofs[i%3]});i++}
+ for(let i=0;i<170;i++){const p=free(20);W.trees.push({x:p.x,y:p.y,r:rand(26,40)})}
+ for(let i=0;i<40;i++){const p=free(20);W.rocks.push({x:p.x,y:p.y,r:rand(12,22)})}
+ W.zips=W.lakes.slice(0,2).map(l=>({ax:l.x-l.rx-45,ay:l.y,bx:l.x+l.rx+45,by:l.y}));
+ const nz=o=>W.zips.every(z=>Math.hypot(o.x-z.ax,o.y-z.ay)>55&&Math.hypot(o.x-z.bx,o.y-z.by)>55);W.trees=W.trees.filter(nz);W.rocks=W.rocks.filter(nz)}
+function tile(){const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");g.fillStyle="#4a8a38";g.fillRect(0,0,256,256);
+ for(let i=0;i<30;i++){const x=rand(0,256),y=rand(0,256),r=rand(20,60),gr=g.createRadialGradient(x,y,2,x,y,r);gr.addColorStop(0,i%2?"rgba(120,180,76,.28)":"rgba(28,76,40,.24)");gr.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=gr;g.fillRect(x-r,y-r,r*2,r*2)}
+ const cols=["#5fa346","#3d7530","#70b552","#356b2a"];for(let i=0;i<900;i++){g.strokeStyle=cols[i%4];const x=rand(0,256),y=rand(0,256);g.beginPath();g.moveTo(x,y);g.lineTo(x+rand(-2,2),y-rand(3,8));g.stroke()}
+ pat=ctx.createPattern(c,"repeat")}
+
+/* ---------- খেলোয়াড় ---------- */
+function mk(name,team,isP,x,y,cfg){
+ const wpn=isP?cfg.sw:"pistol",w=WEAPONS[wpn],maxhp=isP?cfg.hp:100;
+ return{name,team,x,y,ang:rand(0,6.28),hp:maxhp,maxhp,armor:0,wpn,mag:w.mag,res:w.mag*2,meds:isP?1:0,cd:0,rel:0,muz:0,flash:0,cc:0,moving:false,veh:null,kills:0,
+  bot:!isP,t:0,g:{x,y},sd:Math.random()<.5?1:-1,stuck:false,col:TEAMCOL[team%TEAMCOL.length],hair:["#2a1a10","#5a3a1a","#111","#8a5a2a"][Math.random()*4|0],seed:rand(0,6)}}
+function start(){
+ const cfg={name:$("pname").value.trim()||"Player",mode:$("mode").value,total:+$("total").value,veh:+$("veh").value,loot:+$("loot").value,zone:+$("zone").value,diff:+$("diff").value,sw:$("sw").value,hp:+$("hp").value,night:$("time").value==="night",inf:$("ammo").value==="inf"};
+ mkWorld();if(!pat)tile();
+ const size=cfg.mode==="solo"?1:cfg.mode==="duo"?2:4;
+ G={cfg,t:0,ents:[],bullets:[],vehs:[],loot:[],wrecks:[],fx:[],paused:false,over:false,shown:false,size,chat:[],warn:2,lastW:-99};
+ const sp=free(20),p=mk(cfg.name,0,true,sp.x,sp.y,cfg);G.p=p;G.ents.push(p);
+ for(let i=1;i<cfg.total;i++){const team=Math.floor(i/size);let pos;
+  if(team===0){for(let k=0;k<30;k++){pos={x:p.x+rand(-110,110),y:p.y+rand(-110,110)};if(!hit(pos.x,pos.y,12))break}}else pos=free(14);
+  G.ents.push(mk(NAMES[i%NAMES.length]+(i>19?i:""),team,false,pos.x,pos.y,cfg))}
+ // লুট
+ const wk=["pistol","pistol","smg","smg","smg","shotgun","shotgun","shotgun","ar","ar","ar","sniper","sniper"];
+ for(let i=0,n=Math.round(110*cfg.loot);i<n;i++){
+  let x,y;if(Math.random()<.7&&W.bld.length){const b=W.bld[Math.random()*W.bld.length|0];x=rand(b.x+18,b.x+b.w-18);y=rand(b.y+18,b.y+b.h-22)}else{const f=free(10);x=f.x;y=f.y}
+  const r=Math.random(),k=r<.35?"wpn":r<.55?"med":r<.67?"vest":"ammo";
+  G.loot.push({k,w:wk[Math.random()*wk.length|0],x,y})}
+ const vt=["erick","erick","jeep","jeep","super","monster"];
+ for(let i=0;i<cfg.veh;i++){const f=free(32);G.vehs.push({type:vt[Math.random()*vt.length|0],x:f.x,y:f.y,ang:rand(0,6.28),spd:0,hp:0,driver:null,last:null});const v=G.vehs[G.vehs.length-1];v.hp=VEH[v.type].hp}
+ G.Z={x:WORLD/2+rand(-250,250),y:WORLD/2+rand(-250,250),r:1900,phase:0,timer:30*cfg.zone,shr:false,dur:0};nextZone();
+ $("overlay").classList.add("hide");$("startBtn").textContent="আবার খেলুন";G.last=performance.now()}
+function nextZone(){const Z=G.Z;Z.tr=Math.max(60,Z.r*.62);const a=rand(0,6.28),d=rand(0,Z.r-Z.tr)*.85;Z.tx=Z.x+Math.cos(a)*d;Z.ty=Z.y+Math.sin(a)*d}
+
+/* ---------- যুদ্ধ ---------- */
+function move(e,dx,dy,r){let m=false;if(!hit(e.x+dx,e.y,r)){e.x+=dx;m=true}if(!hit(e.x,e.y+dy,r)){e.y+=dy;m=true}return m}
+function fx(x,y,col,n=5){for(let i=0;i<n;i++)G.fx.push({x,y,vx:rand(-90,90),vy:rand(-90,90),life:rand(.2,.5),col})}
+function fire(e){const w=WEAPONS[e.wpn];if(e.cd>0||e.rel>0||e.veh)return;
+ if(e.mag<=0){reload(e);return}
+ e.cd=w.rate;if(!G.cfg.inf)e.mag--;e.muz=.06;
+ for(let i=0;i<w.pel;i++){const a=e.ang+rand(-w.spread,w.spread)*(e.bot?1.6/G.cfg.diff:1);
+  G.bullets.push({x:e.x+Math.cos(e.ang)*20,y:e.y+Math.sin(e.ang)*20,vx:Math.cos(a)*w.spd,vy:Math.sin(a)*w.spd,life:w.life,dmg:w.dmg,o:e})}
+ Sound.shot(e.wpn)}
+function reload(e){const w=WEAPONS[e.wpn];if(e.rel>0||e.mag>=w.mag||(!G.cfg.inf&&e.res<=0))return;e.rel=w.rel}
+function doneReload(e){const w=WEAPONS[e.wpn],n=Math.min(w.mag-e.mag,G.cfg.inf?99:e.res);e.mag+=n;if(!G.cfg.inf)e.res-=n}
+function heal(e){if(e.meds>0&&e.hp<e.maxhp){e.meds--;e.hp=Math.min(e.maxhp,e.hp+40);if(e===G.p)Sound.heal()}}
+function hurt(e,n,src,raw){if(e.hp<=0)return;
+ if(!raw&&e.armor>0){const a=Math.min(e.armor,n*.5);e.armor-=a;n-=a}
+ e.hp-=n;if(!raw){e.flash=.1;if(e===G.p)Sound.hurt()}if(e.hp<=0)die(e,src)}
+function die(e,src){e.hp=0;if(e.veh)leave(e);if(src&&src!==e&&src.team!==e.team)src.kills++;
+ G.loot.push({k:"wpn",w:e.wpn,x:e.x,y:e.y});if(e.meds)G.loot.push({k:"med",x:e.x+12,y:e.y});fx(e.x,e.y,"#c0392b",12)}
+function zipUse(p){if(p.zip){p.zip=null;return true}for(const z of W.zips)for(const d of[0,1]){if(Math.hypot(p.x-(d?z.bx:z.ax),p.y-(d?z.by:z.ay))<50){p.zip={z,d};return true}}return false}
+function enter(e,v){if(v.driver)return;v.driver=e;e.veh=v}
+function leave(e){const v=e.veh;if(!v)return;v.driver=null;e.veh=null;v.spd*=.3;
+ const a=v.ang+1.57;e.x=v.x+Math.cos(a)*42;e.y=v.y+Math.sin(a)*42;if(hit(e.x,e.y,11)){e.x=v.x;e.y=v.y}}
+function useKey(){const p=G.p;if(p.hp<=0)return;if(p.veh){leave(p);return}if(zipUse(p))return;
+ let b=null,bd=70;for(const v of G.vehs){const d=dist(p,v);if(d<bd&&!v.driver){bd=d;b=v}}if(b)enter(p,b)}
+function vhurt(v,n){v.hp-=n;if(v.hp<=0)explode(v)}
+function explode(v){const i=G.vehs.indexOf(v);if(i<0)return;G.vehs.splice(i,1);if(v.driver)leave(v.driver);
+ G.wrecks.push({x:v.x,y:v.y,ang:v.ang,type:v.type});Sound.boom();fx(v.x,v.y,"#ff9a1f",24);
+ for(const e of G.ents)if(e.hp>0){const d=dist(e,v);if(d<120)hurt(e,70*(1-d/150),v.last)}}
+function drive(v,p,dt){const S=VEH[v.type],th=(K.up?1:0)-(K.down?1:0),st=(K.right?1:0)-(K.left?1:0);
+ v.spd+=th*S.acc*dt;if(!th)v.spd*=Math.max(0,1-1.4*dt);v.spd=clamp(v.spd,-S.spd*.4,S.spd);
+ v.ang+=st*S.turn*dt*clamp(v.spd/110,-1,1);
+ const nx=v.x+Math.cos(v.ang)*v.spd*dt,ny=v.y+Math.sin(v.ang)*v.spd*dt;
+ if(hit(nx,ny,S.wid*.5,1)){const imp=Math.abs(v.spd);v.spd*=-.3;if(imp>120){v.last=p;vhurt(v,imp*.12)}}else{v.x=nx;v.y=ny}
+ p.x=v.x;p.y=v.y;p.ang=v.ang;
+ if(Math.abs(v.spd)>100)for(const e of G.ents)if(e!==p&&e.hp>0&&!e.veh&&e.team!==p.team&&e.cc<=0&&dist(e,v)<S.len*.6){e.cc=.5;hurt(e,Math.abs(v.spd)*(S.crush?.5:.25),p);Sound.hit()}}
+function pickup(e,l){
+ if(l.k==="wpn"){if(l.w===e.wpn)e.res+=WEAPONS[l.w].mag;else if(RANK[l.w]>RANK[e.wpn]){e.wpn=l.w;e.mag=WEAPONS[l.w].mag;e.res+=WEAPONS[l.w].mag;e.rel=0}else return false}
+ else if(l.k==="med"){if(e.meds>=5)return false;e.meds++}
+ else if(l.k==="vest"){if(e.armor>=100)return false;e.armor=Math.min(100,e.armor+50)}
+ else e.res+=40;
+ if(e===G.p)Sound.pick();return true}
+
+/* ---------- বট AI ---------- */
+function ai(b,dt){
+ const Z=G.Z,p=G.p,df=G.cfg.diff;let tg=null,td=520;
+ for(const e of G.ents)if(e.hp>0&&e.team!==b.team){const d=dist(b,e);if(d<td&&!e.veh){td=d;tg=e}}
+ b.t-=dt;
+ if(b.t<=0||b.stuck||dist(b,b.g)<20){b.t=rand(1.5,3.5);b.stuck=false;b.sd=-b.sd;
+  if(dist(b,Z)>Z.r*.8)b.g={x:Z.x+rand(-60,60),y:Z.y+rand(-60,60)};
+  else if(b.team===p.team&&p.hp>0&&dist(b,p)>180)b.g={x:p.x+rand(-90,90),y:p.y+rand(-90,90)};
+  else{let best=null,bd=600;for(const l of G.loot){const d=dist(b,l);if(d<bd&&(l.k!=="wpn"||RANK[l.w]>RANK[b.wpn])){bd=d;best=l}}
+   b.g=best?{x:best.x,y:best.y}:{x:clamp(b.x+rand(-300,300),100,WORLD-100),y:clamp(b.y+rand(-300,300),100,WORLD-100)}}}
+ const ga=Math.atan2(b.g.y-b.y,b.g.x-b.x);let ma=ga,mv=true,ta=ga;
+ if(tg){ta=Math.atan2(tg.y-b.y,tg.x-b.x);const w=WEAPONS[b.wpn],d=((ta-b.ang+Math.PI*3)%(Math.PI*2))-Math.PI;
+  b.ang+=d*Math.min(1,dt*5*df);
+  if(Math.abs(d)<.35&&td<w.life*w.spd*.8)fire(b);
+  if(td<260){ma=ta+Math.PI/2*b.sd;if(td<120)ma=ta+Math.PI}}
+ else{const d=((ga-b.ang+Math.PI*3)%(Math.PI*2))-Math.PI;b.ang+=d*Math.min(1,dt*6)}
+ if(mv){const s=115*(.8+.2*df)*dt*(inWater(b.x,b.y)?.55:1);if(!move(b,Math.cos(ma)*s,Math.sin(ma)*s,11))b.stuck=true;b.moving=true}
+ if(b.mag===0)reload(b);if(b.hp<50)heal(b)}
+
+/* ---------- আপডেট ---------- */
+function update(dt){
+ const p=G.p,Z=G.Z;G.t+=dt;
+ Z.timer-=dt;
+ G.warn-=dt;if(G.warn<=0&&G.size>1&&p.hp>0){G.warn=1;const al=G.ents.find(e=>e.hp>0&&e.team===p.team&&e!==p);
+  if(al){let t=null,td=380;for(const e of G.ents)if(e.hp>0&&e.team!==p.team){const d=dist(p,e);if(d<td){td=d;t=e}}
+   if(t&&G.t-G.lastW>7){G.lastW=G.t;const a=Math.atan2(t.y-p.y,t.x-p.x);say(al,"⚠ সাবধান! শত্রু "+DIR[(Math.round(a/.7854)+8)%8]+" দিকে!")}}}
+ if(Z.shr){const f=1-Math.max(0,Z.timer)/Z.dur;Z.r=Z.sr+(Z.tr-Z.sr)*f;Z.x=Z.sx+(Z.tx-Z.sx)*f;Z.y=Z.sy+(Z.ty-Z.sy)*f;
+  if(Z.timer<=0){Z.shr=false;Z.phase++;Z.timer=22*G.cfg.zone;nextZone()}}
+ else if(Z.timer<=0&&Z.r>70){Z.shr=true;Z.dur=Z.timer=18*G.cfg.zone;Z.sr=Z.r;Z.sx=Z.x;Z.sy=Z.y}
+ for(const e of G.ents){if(e.hp<=0)continue;
+  e.cd-=dt;e.muz-=dt;e.flash-=dt;e.cc-=dt;e.moving=false;
+  if(e.rel>0){e.rel-=dt;if(e.rel<=0)doneReload(e)}
+  if(e.bot)ai(e,dt);else playerStep(e,dt);
+  if(!e.veh)for(let i=G.loot.length-1;i>=0;i--){const l=G.loot[i];if(Math.abs(l.x-e.x)<22&&Math.abs(l.y-e.y)<22&&pickup(e,l))G.loot.splice(i,1)}
+  if(dist(e,Z)>Z.r)hurt(e,(2+Z.phase*1.5)*dt,null,true)}
+ for(let i=G.bullets.length-1;i>=0;i--){const b=G.bullets[i];let dead=false;b.life-=dt;
+  const n=Math.ceil(Math.hypot(b.vx,b.vy)*dt/8);
+  for(let s=0;s<n&&!dead;s++){b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;
+   if(wallHit(b.x,b.y)){dead=true;fx(b.x,b.y,"#ddd",3);break}
+   for(const e of G.ents)if(e.hp>0&&e!==b.o&&e.team!==b.o.team&&!e.veh&&Math.hypot(e.x-b.x,e.y-b.y)<13){hurt(e,b.dmg,b.o);fx(b.x,b.y,"#ff5a4d");if(b.o===p)Sound.hit();dead=true;break}
+   if(dead)break;
+   for(const v of G.vehs){const S=VEH[v.type];if(Math.hypot(v.x-b.x,v.y-b.y)<S.len*.5){if(v.driver&&v.driver.team===b.o.team)continue;v.last=b.o;if(v.driver)hurt(v.driver,b.dmg*.3,b.o);vhurt(v,b.dmg*1.5);fx(b.x,b.y,"#ffd24d",3);dead=true;break}}}
+  if(b.life<=0||dead)G.bullets.splice(i,1)}
+ for(let i=G.fx.length-1;i>=0;i--){const f=G.fx[i];f.x+=f.vx*dt;f.y+=f.vy*dt;if((f.life-=dt)<=0)G.fx.splice(i,1)}
+ for(const b of W.bld){const inside=p.x>b.x&&p.x<b.x+b.w&&p.y>b.y&&p.y<b.y+b.h;b.a+=((inside?.12:1)-b.a)*Math.min(1,dt*8)}
+ const alive=G.ents.filter(e=>e.hp>0),teams=new Set(alive.map(e=>e.team));
+ if(!G.over&&(p.hp<=0||teams.size<=1)){G.over=true;const won=p.hp>0;if(won)Sound.win();
+  setTimeout(()=>{G.shown=true;$("ovTitle").textContent=won?"🏆 আপনি জিতেছেন!":"আপনি আউট";
+   $("ovText").innerHTML=(won?"চ্যাম্পিয়ন!":"অবস্থান: #"+(alive.length+1))+" · কিল: "+p.kills+"<br>সেটিংস বদলে আবার খেলতে পারেন।";$("overlay").classList.remove("hide")},won?600:1200)}}
+function playerStep(p,dt){
+ const mx=(K.right?1:0)-(K.left?1:0),my=(K.down?1:0)-(K.up?1:0);
+ if(p.veh){drive(p.veh,p,dt);return}
+ if(p.zip){const z=p.zip.z,d=p.zip.d,tx=d?z.ax:z.bx,ty=d?z.ay:z.by,dx=tx-p.x,dy=ty-p.y,q=Math.hypot(dx,dy),s=300*dt;if(q<=s){p.x=tx;p.y=ty;p.zip=null}else{p.x+=dx/q*s;p.y+=dy/q*s}}
+ const l=p.zip?0:Math.hypot(mx,my);if(l){const s=(inWater(p.x,p.y)?85:150)*dt/l;move(p,mx*s,my*s,11);p.moving=true}
+ if(K.btn){let t=null,td=600;for(const e of G.ents)if(e.hp>0&&e.team!==p.team){const d=dist(p,e);if(d<td){td=d;t=e}}if(t)p.ang=Math.atan2(t.y-p.y,t.x-p.x);else if(l)p.ang=Math.atan2(my,mx)}
+ else p.ang=Math.atan2(mouse.y-(p.y-cam.y),mouse.x-(p.x-cam.x));
+ if(K.fire)fire(p)}
+
+/* ---------- রেন্ডার ---------- */
+function drawVeh(c,v,wreck){const S=VEH[v.type],L=S.len/2,Wd=S.wid/2;c.save();c.translate(v.x,v.y);c.fillStyle="rgba(0,0,0,.3)";c.beginPath();c.ellipse(5,8,L,Wd*1.1,v.ang,0,7);c.fill();c.rotate(v.ang);
+ if(wreck){c.fillStyle="#1a1a1a";c.fillRect(-L,-Wd,S.len,S.wid);c.fillStyle="rgba(255,110,20,.5)";c.fillRect(-L/2,-Wd/2,L,Wd);c.restore();return}
+ c.fillStyle="#141414";[[-.55,-1],[-.55,1],[.55,-1],[.55,1]].forEach(w=>c.fillRect(L*w[0]-6,Wd*w[1]-3,12,6));
+ c.fillStyle=S.col;c.fillRect(-L,-Wd+2,S.len,S.wid-4);c.fillStyle=S.top;c.fillRect(-L*.3,-Wd+4,L*.8,S.wid-8);
+ c.fillStyle="#fff7b0";c.fillRect(L-3,-Wd+4,3,5);c.fillRect(L-3,Wd-9,3,5);
+ if(v.driver){c.fillStyle="#f0c8a0";c.beginPath();c.arc(0,0,5,0,7);c.fill()}
+ c.restore()}
+function drawP(c,e){const w=WEAPONS[e.wpn];c.save();c.translate(e.x,e.y);c.fillStyle="rgba(0,0,0,.3)";c.beginPath();c.ellipse(4,6,14,10,0,0,7);c.fill();
+ if(inWater(e.x,e.y)){c.strokeStyle="rgba(255,255,255,.6)";c.lineWidth=2;c.beginPath();c.ellipse(0,0,19+Math.sin(G.t*6)*2,14,0,0,7);c.stroke()}c.rotate(e.ang);
+ c.globalAlpha=e.flash>0?.55:1;
+ if(e.moving){const s=Math.sin(G.t*14+e.seed)*4;c.fillStyle="#222";c.fillRect(-7+s,-9,10,5);c.fillRect(-7-s,4,10,5)}
+ c.fillStyle="#222";c.fillRect(8,-2.5,w.len,5);c.fillStyle=w.col;c.fillRect(8,-2.5,w.len,2);
+ c.fillStyle=e.col;c.beginPath();c.ellipse(0,0,8,14,0,0,7);c.fill();
+ if(e.armor>0){c.strokeStyle="#7db0ff";c.lineWidth=2.5;c.beginPath();c.ellipse(0,0,8,14,0,-1.2,1.2);c.stroke()}
+ c.fillStyle="#f0c8a0";[[9,-9,3.5],[9,9,3.5],[1,0,8]].forEach(a=>{c.beginPath();c.arc(a[0],a[1],a[2],0,7);c.fill()});
+ c.fillStyle=e.hair;c.beginPath();c.arc(-1,0,8.4,1.1,5.2);c.closePath();c.fill();
+ if(e.muz>0){c.fillStyle="#ffd24d";c.beginPath();c.arc(8+w.len+5,0,9,0,7);c.fill()}
+ c.restore();
+ if(e!==G.p){c.fillStyle="rgba(0,0,0,.55)";c.fillRect(e.x-18,e.y-30,36,5);const ally=e.team===G.p.team;c.fillStyle=ally?"#4da6ff":"#ff5a4d";c.fillRect(e.x-17,e.y-29,34*clamp(e.hp/e.maxhp,0,1),3);
+  c.fillStyle=ally?"#8fd0ff":"#fff";c.font="11px system-ui,sans-serif";c.textAlign="center";c.fillText(e.name,e.x,e.y-34)}}
+function render(){
+ const c=ctx,p=G.p,Z=G.Z,t=G.t,f=p.veh||p;
+ cam.x=clamp(f.x-VW/2,0,WORLD-VW);cam.y=clamp(f.y-VH/2,0,WORLD-VH);
+ c.fillStyle="#0d5280";c.fillRect(0,0,VW,VH);c.save();c.translate(-cam.x,-cam.y);
+ c.fillStyle="#d9c58b";c.fillRect(0,0,WORLD,WORLD);c.fillStyle=pat;c.fillRect(60,60,WORLD-120,WORLD-120);
+ for(const l of W.lakes){c.fillStyle="#d9c58b";c.beginPath();c.ellipse(l.x,l.y,l.rx+16,l.ry+16,0,0,7);c.fill();const g=c.createRadialGradient(l.x,l.y,10,l.x,l.y,l.rx);g.addColorStop(0,"#0a4c86");g.addColorStop(1,"#2a93d6");c.fillStyle=g;c.beginPath();c.ellipse(l.x,l.y,l.rx,l.ry,0,0,7);c.fill();
+  c.strokeStyle="rgba(255,255,255,.3)";c.lineWidth=1.5;for(let r=0;r<3;r++){c.beginPath();for(let a=0;a<=6.3;a+=.15){const k=.35+r*.2+Math.sin(a*5+t*2+r)*.02;c.lineTo(l.x+Math.cos(a)*l.rx*k,l.y+Math.sin(a)*l.ry*k)}c.stroke()}}
+ for(const b of W.bld){c.fillStyle="rgba(0,0,0,.3)";c.fillRect(b.x+8,b.y+10,b.w,b.h);c.fillStyle="#8a6a40";c.fillRect(b.x,b.y,b.w,b.h)}
+ c.fillStyle="#3a2a1a";for(const w of W.walls)c.fillRect(w.x,w.y,w.w,w.h);
+ for(const z of W.zips){c.strokeStyle="#eee";c.lineWidth=2;c.beginPath();c.moveTo(z.ax,z.ay);c.lineTo(z.bx,z.by);c.stroke();c.fillStyle="#8a5a2a";[[z.ax,z.ay],[z.bx,z.by]].forEach(a=>{c.beginPath();c.arc(a[0],a[1],9,0,7);c.fill()})}
+ for(const l of G.loot){const bob=Math.sin(t*3+l.x)*2;c.save();c.translate(l.x,l.y+bob);
+  if(l.k==="wpn"){const w=WEAPONS[l.w],gl=c.createRadialGradient(0,0,2,0,0,22);gl.addColorStop(0,w.col+"aa");gl.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=gl;c.beginPath();c.arc(0,0,22,0,7);c.fill();c.fillStyle="#23272e";c.fillRect(-w.len/2,-3,w.len,6);c.fillStyle=w.col;c.fillRect(-w.len/2,-3,w.len,2)}
+  else if(l.k==="med"){c.fillStyle="#fff";c.fillRect(-9,-9,18,18);c.fillStyle="#e0222f";c.fillRect(-2.5,-7,5,14);c.fillRect(-7,-2.5,14,5)}
+  else if(l.k==="vest"){c.fillStyle="#2f6bd1";c.beginPath();c.moveTo(-9,-8);c.lineTo(9,-8);c.lineTo(7,9);c.lineTo(-7,9);c.fill();c.fillStyle="#9cc3ff";c.fillRect(-5,-3,10,3)}
+  else{c.fillStyle="#c7952a";c.fillRect(-8,-6,16,12);c.fillStyle="#ffd96a";for(let i=-5;i<=5;i+=5)c.fillRect(i-1,-4,2.5,8)}
+  c.restore()}
+ G.wrecks.forEach(w=>drawVeh(c,w,true));G.vehs.forEach(v=>drawVeh(c,v));
+ for(const e of G.ents)if(e.hp>0&&!e.veh)drawP(c,e);
+ c.lineCap="round";for(const b of G.bullets){const a=Math.atan2(b.vy,b.vx);c.strokeStyle="#ffe27a";c.lineWidth=2.5;c.beginPath();c.moveTo(b.x-Math.cos(a)*18,b.y-Math.sin(a)*18);c.lineTo(b.x,b.y);c.stroke()}
+ for(const q of G.fx){c.globalAlpha=clamp(q.life*3,0,1);c.fillStyle=q.col;c.fillRect(q.x-2,q.y-2,4,4)}c.globalAlpha=1;
+ for(const r of W.rocks){c.fillStyle="#7d8189";c.beginPath();c.arc(r.x,r.y,r.r,0,7);c.fill();c.fillStyle="#a8acb3";c.beginPath();c.arc(r.x-r.r*.25,r.y-r.r*.25,r.r*.55,0,7);c.fill()}
+ for(const tr of W.trees){c.fillStyle="rgba(0,0,0,.28)";c.beginPath();c.ellipse(tr.x+10,tr.y+12,tr.r*.95,tr.r*.8,0,0,7);c.fill();const sw=Math.sin(t*1.3+tr.x)*1.5;
+  [[0,0,1,"#1f6b2e"],[-.4,.1,.65,"#2f9444"],[.4,-.1,.62,"#35a04b"]].forEach(a=>{c.fillStyle=a[3];c.beginPath();c.arc(tr.x+a[0]*tr.r+sw,tr.y+a[1]*tr.r,tr.r*a[2],0,7);c.fill()})}
+ for(const b of W.bld){c.globalAlpha=b.a;const g=c.createLinearGradient(b.x,b.y,b.x,b.y+b.h);g.addColorStop(0,b.roof[0]);g.addColorStop(1,b.roof[1]);c.fillStyle=g;c.fillRect(b.x-8,b.y-8,b.w+16,b.h+16);c.strokeStyle="rgba(0,0,0,.25)";c.lineWidth=2;for(let y=b.y;y<b.y+b.h;y+=14){c.beginPath();c.moveTo(b.x-8,y);c.lineTo(b.x+b.w+8,y);c.stroke()}}c.globalAlpha=1;
+ c.beginPath();c.rect(-10,-10,WORLD+20,WORLD+20);c.arc(Z.x,Z.y,Z.r,0,7);c.fillStyle="rgba(220,40,40,.28)";c.fill("evenodd");
+ c.strokeStyle="#ff6a5a";c.lineWidth=3;c.beginPath();c.arc(Z.x,Z.y,Z.r,0,7);c.stroke();
+ if(!Z.shr){c.strokeStyle="rgba(255,255,255,.7)";c.setLineDash([10,8]);c.beginPath();c.arc(Z.tx,Z.ty,Z.tr,0,7);c.stroke();c.setLineDash([])}
+ c.restore();
+ if(G.cfg.night){const sx=f.x-cam.x,sy=f.y-cam.y,g=c.createRadialGradient(sx,sy,110,sx,sy,380);g.addColorStop(0,"rgba(0,0,25,.15)");g.addColorStop(1,"rgba(0,0,20,.88)");c.fillStyle=g;c.fillRect(0,0,VW,VH)}
+ hud(c)}
+function hud(c){
+ const p=G.p,Z=G.Z,alive=G.ents.filter(e=>e.hp>0).length;c.font="14px system-ui,'Noto Sans Bengali',sans-serif";c.textAlign="left";
+ c.fillStyle="rgba(0,0,0,.5)";c.fillRect(8,8,210,48);c.fillStyle="#fff";
+ c.fillText("জীবিত: "+alive+"   কিল: "+p.kills,16,26);c.fillStyle=Z.shr?"#ff8a7a":"#ffd96a";c.fillText((Z.shr?"জোন ছোট হচ্ছে ":"পরের জোন ")+Math.max(0,Z.timer|0)+"s",16,46);
+ const bx=8,by=VH-56;c.fillStyle="rgba(0,0,0,.5)";c.fillRect(bx,by,200,48);
+ c.fillStyle="#333";c.fillRect(bx+8,by+8,184,10);c.fillStyle="#3ddc6a";c.fillRect(bx+8,by+8,184*clamp(p.hp/p.maxhp,0,1),10);
+ c.fillStyle="#333";c.fillRect(bx+8,by+24,184,8);c.fillStyle="#5da0ff";c.fillRect(bx+8,by+24,184*clamp(p.armor/100,0,1),8);
+ c.fillStyle="#fff";c.font="12px system-ui,'Noto Sans Bengali',sans-serif";c.fillText("HP "+Math.ceil(p.hp)+"   আর্মার "+Math.ceil(p.armor)+"   মেডকিট "+p.meds,bx+8,by+44);
+ const w=WEAPONS[p.wpn];c.textAlign="center";c.fillStyle="rgba(0,0,0,.5)";c.fillRect(VW/2-110,VH-44,220,36);c.fillStyle="#fff";c.font="14px system-ui,'Noto Sans Bengali',sans-serif";
+ c.fillText(p.rel>0?"রিলোড হচ্ছে…":w.name+"  "+p.mag+" / "+(G.cfg.inf?"∞":p.res),VW/2,VH-21);
+ if(p.veh){const S=VEH[p.veh.type];c.fillStyle="rgba(0,0,0,.5)";c.fillRect(VW/2-90,8,180,26);c.fillStyle="#ffd96a";c.fillText(S.name+" · "+Math.ceil(p.veh.hp)+" HP",VW/2,26)}
+ else if(p.hp>0&&G.vehs.some(v=>!v.driver&&dist(v,p)<70)){c.fillStyle="#ffd96a";c.fillText("E চাপুন – গাড়িতে চড়ুন",VW/2,VH-60)}
+ if(dist(p,Z)>Z.r){c.fillStyle="#ff6a5a";c.fillText("⚠ আপনি জোনের বাইরে!",VW/2,70)}
+ const zn=p.zip?"E – জিপলাইন থেকে নামুন":(!p.veh&&p.hp>0&&W.zips.some(z=>Math.hypot(p.x-z.ax,p.y-z.ay)<50||Math.hypot(p.x-z.bx,p.y-z.by)<50))?"E চাপুন – জিপলাইনে চড়ুন":"";if(zn){c.fillStyle="#9fe8ff";c.font="14px system-ui,sans-serif";c.fillText(zn,VW/2,VH-78)}
+ let cy=66;c.font="12px system-ui,'Noto Sans Bengali',sans-serif";c.textAlign="left";for(const m of G.chat)if(G.t-m.u<8){c.fillStyle="rgba(0,0,0,.5)";c.fillRect(8,cy,270,18);c.fillStyle=m.n===p.name?"#fff":"#8fd0ff";c.fillText(m.n+": "+m.t,14,cy+13);cy+=20}
+ // মিনিম্যাপ
+ const M=120,s=M/WORLD,mx=VW-M-8,my=8;c.fillStyle="rgba(20,60,30,.8)";c.fillRect(mx,my,M,M);
+ c.fillStyle="#2a93d6";W.lakes.forEach(l=>{c.beginPath();c.ellipse(mx+l.x*s,my+l.y*s,l.rx*s,l.ry*s,0,0,7);c.fill()});
+ c.strokeStyle="#fff";c.lineWidth=1;W.zips.forEach(z=>{c.beginPath();c.moveTo(mx+z.ax*s,my+z.ay*s);c.lineTo(mx+z.bx*s,my+z.by*s);c.stroke()});
+ c.strokeStyle="#ff6a5a";c.lineWidth=1.5;c.beginPath();c.arc(mx+Z.x*s,my+Z.y*s,Z.r*s,0,7);c.stroke();
+ c.fillStyle="#ffd23a";G.vehs.forEach(v=>c.fillRect(mx+v.x*s-1.5,my+v.y*s-1.5,3,3));
+ G.ents.forEach(e=>{if(e.hp>0&&e.team===p.team){c.fillStyle=e===p?"#fff":"#4da6ff";c.fillRect(mx+e.x*s-2,my+e.y*s-2,4,4)}});
+ c.save();c.beginPath();c.rect(mx,my,M,M);c.clip();c.strokeStyle="rgba(255,255,255,.5)";c.strokeRect(mx+cam.x*s,my+cam.y*s,VW*s,VH*s);c.restore();
+ if(G.paused){c.fillStyle="rgba(0,0,0,.55)";c.fillRect(0,0,VW,VH);c.fillStyle="#fff";c.font="30px system-ui,'Noto Sans Bengali',sans-serif";c.textAlign="center";c.fillText("বিরতি",VW/2,VH/2)}}
+
+/* ---------- লুপ ও কন্ট্রোল ---------- */
+function loop(now){requestAnimationFrame(loop);if(!G)return;const dt=Math.min(.05,(now-G.last)/1000);G.last=now;
+ if(!G.paused&&!G.shown)update(dt);render()}
+const KEYMAP={w:"up",arrowup:"up",s:"down",arrowdown:"down",a:"left",arrowleft:"left",d:"right",arrowright:"right"};
+function togglePause(){if(G&&!G.shown)G.paused=!G.paused;$("pauseBtn").textContent=G&&G.paused?"চালু করুন":"বিরতি"}
+addEventListener("keydown",e=>{const k=e.key.toLowerCase();if(KEYMAP[k]){K[KEYMAP[k]]=1;e.preventDefault()}
+ if(!G||G.paused&&k!=="p")return;if(k>="1"&&k<="4")qchat(+k-1);else if(k==="r")reload(G.p);else if(k==="h")heal(G.p);else if(k==="e")useKey();else if(k===" "){K.fire=1;e.preventDefault()}});
+addEventListener("keyup",e=>{const k=e.key.toLowerCase();if(KEYMAP[k])K[KEYMAP[k]]=0;if(k===" ")K.fire=0;if(k==="p")togglePause()});
+function setMouse(e){const r=cv.getBoundingClientRect();mouse.x=(e.clientX-r.left)*VW/r.width;mouse.y=(e.clientY-r.top)*VH/r.height}
+cv.addEventListener("pointerdown",e=>{setMouse(e);K.fire=1;K.btn=0;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",setMouse);
+cv.addEventListener("pointerup",()=>K.fire=0);cv.addEventListener("pointercancel",()=>K.fire=0);
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k;
+ b.addEventListener("pointerdown",e=>{e.preventDefault();if(k==="reload"){G&&reload(G.p)}else if(k==="heal"){G&&heal(G.p)}else if(k==="use"){G&&useKey()}else{K[k]=1;if(k==="fire")K.btn=1}});
+ const up=()=>{if(k==="fire"){K.fire=0;K.btn=0}else if(K[k]!==undefined)K[k]=0};
+ b.addEventListener("pointerup",up);b.addEventListener("pointerleave",up);b.addEventListener("pointercancel",up)});
+$("startBtn").onclick=start;$("pauseBtn").onclick=togglePause;
+$("muteBtn").onclick=()=>{Sound.muted=!Sound.muted;$("muteBtn").textContent="শব্দ: "+(Sound.muted?"বন্ধ":"চালু")};
+addEventListener("blur",()=>{if(G&&!G.paused&&!G.shown)togglePause()});
+requestAnimationFrame(loop);
+
+/* ---------- ভাষা, টিম চ্যাট, ভয়েস ---------- */
+let LANG="bn",voiceOn=true;const LC={bn:"bn-BD",en:"en-US",hi:"hi-IN"};
+const DIR=["পূর্ব","দক্ষিণ-পূর্ব","দক্ষিণ","দক্ষিণ-পশ্চিম","পশ্চিম","উত্তর-পশ্চিম","উত্তর","উত্তর-পূর্ব"];
+const ROWS=[
+["ব্যাটেল রয়্যাল – কাস্টম রুম","Battle Royale – Custom Room","बैटल रॉयल – कस्टम रूम"],
+["জোন ছোট হচ্ছে। অস্ত্র কুড়ান, গাড়ি চালান, শেষ পর্যন্ত টিকে থাকুন।","The zone is shrinking. Grab weapons, drive, swim and survive to the end.","ज़ोन छोटा हो रहा है। हथियार उठाएँ, गाड़ी चलाएँ, तैरें और अंत तक बचे रहें।"],
+["চলা:","Move:","चलना:"],["গুলি:","Fire:","फ़ायर:"],["মাউস ক্লিক","mouse click","माउस क्लिक"],["রিলোড:","Reload:","रीलोड:"],["মেডকিট:","Medkit:","मेडकिट:"],["গাড়িতে চড়া/নামা:","Enter/exit vehicle:","गाड़ी में चढ़ना/उतरना:"],["বিরতি:","Pause:","रोकें:"],["টিম চ্যাট:","Team chat:","टीम चैट:"],["জিপলাইন:","Zipline:","ज़िपलाइन:"],
+["আপনার নাম","Your name","आपका नाम"],["মোড","Mode","मोड"],["মোট খেলোয়াড়","Total players","कुल खिलाड़ी"],["গাড়ির সংখ্যা","Vehicles","गाड़ियाँ"],["লুট পরিমাণ","Loot amount","लूट की मात्रा"],["জোন গতি","Zone speed","ज़ोन की गति"],["বটের দক্ষতা","Bot skill","बॉट कौशल"],["শুরুর অস্ত্র","Starting weapon","शुरुआती हथियार"],["আপনার HP","Your HP","आपका HP"],["সময়","Time","समय"],["গুলির সংখ্যা","Ammo","गोलियाँ"],["ভাষা","Language","भाषा"],
+["সিঙ্গেল (একা)","Solo","सोलो (अकेले)"],["ডুয়েল (২ জনের টিম)","Duo (team of 2)","ड्यूओ (2 की टीम)"],["স্কোয়াড (৪ জনের টিম)","Squad (team of 4)","स्क्वाड (4 की टीम)"],["১২ জন","12 players","12 खिलाड़ी"],["২৪ জন","24 players","24 खिलाड़ी"],["৪০ জন","40 players","40 खिलाड़ी"],["৫০ জন","50 players","50 खिलाड़ी"],
+["নেই","None","कोई नहीं"],["কম","Low","कम"],["স্বাভাবিক","Normal","सामान्य"],["বেশি","High","ज़्यादा"],["ধীর","Slow","धीमा"],["দ্রুত","Fast","तेज़"],["সহজ","Easy","आसान"],["মাঝারি","Medium","मध्यम"],["কঠিন","Hard","कठिन"],
+["পিস্তল","Pistol","पिस्तौल"],["অ্যাসল্ট রাইফেল","Assault rifle","असॉल्ट राइफ़ल"],["শটগান","Shotgun","शॉटगन"],["স্নাইপার","Sniper","स्नाइपर"],["দিন","Day","दिन"],["রাত","Night","रात"],["সীমিত","Limited","सीमित"],["অসীম","Unlimited","असीमित"],
+["ই-রিকশা","E-rickshaw","ई-रिक्शा"],["জিপ","Jeep","जीप"],["সুপারকার","Supercar","सुपरकार"],["মনস্টার ট্রাক","Monster truck","मॉन्स्टर ट्रक"],
+["রুমে যোগ দিন","Join room","रूम में जुड़ें"],["আবার খেলুন","Play again","फिर खेलें"],["চালু করুন","Resume","चालू करें"],["বিরতি","Pause","रोकें"],["গুলি","Fire","फ़ायर"],["রিলোড","Reload","रीलोड"],["মেডকিট","Medkit","मेडकिट"],["গাড়িতে চড়ুন / নামুন","Enter / exit vehicle","गाड़ी में चढ़ें / उतरें"],
+["শব্দ: ","Sound: ","आवाज़: "],["ভয়েস: ","Voice: ","वॉइस: "],["চালু","On","चालू"],["বন্ধ","Off","बंद"],
+["জীবিত: ","Alive: ","जीवित: "],["কিল: ","Kills: ","किल: "],["জোন ছোট হচ্ছে ","Zone shrinking ","ज़ोन छोटा हो रहा "],["পরের জোন ","Next zone ","अगला ज़ोन "],["আর্মার","Armor","कवच"],["রিলোড হচ্ছে…","Reloading…","रीलोड हो रहा…"],
+["E চাপুন – গাড়িতে চড়ুন","Press E – enter vehicle","E दबाएँ – गाड़ी में चढ़ें"],["E চাপুন – জিপলাইনে চড়ুন","Press E – ride zipline","E दबाएँ – ज़िपलाइन पर चढ़ें"],["E – জিপলাইন থেকে নামুন","E – drop off zipline","E – ज़िपलाइन से उतरें"],["⚠ আপনি জোনের বাইরে!","⚠ You are outside the zone!","⚠ आप ज़ोन के बाहर हैं!"],
+["🏆 আপনি জিতেছেন!","🏆 You won!","🏆 आप जीत गए!"],["আপনি আউট","You are out","आप आउट हैं"],["চ্যাম্পিয়ন!","Champion!","चैंपियन!"],["অবস্থান: ","Rank: ","रैंक: "],["সেটিংস বদলে আবার খেলতে পারেন।","Change settings and play again.","सेटिंग बदलकर फिर खेल सकते हैं।"],
+["⚠ সাবধান! শত্রু ","⚠ Careful! Enemy ","⚠ सावधान! दुश्मन "],["দিকে!","side!","दिशा में!"],
+["এদিকে এসো","Come here","इधर आओ"],["সাহায্য চাই!","I need help!","मदद चाहिए!"],["শত্রু আছে!","Enemy here!","दुश्मन है!"],["ধন্যবাদ!","Thanks!","धन्यवाद!"],["ঠিক আছে!","Okay!","ठीक है!"],["আসছি!","Coming!","आ रहा हूँ!"],["বুঝেছি, সাবধান!","Got it, careful!","समझ गया, सावधान!"],["স্বাগতম!","You're welcome!","स्वागत है!"],
+["পূর্ব","East","पूर्व"],["দক্ষিণ-পূর্ব","South-east","दक्षिण-पूर्व"],["দক্ষিণ","South","दक्षिण"],["দক্ষিণ-পশ্চিম","South-west","दक्षिण-पश्चिम"],["পশ্চিম","West","पश्चिम"],["উত্তর-পশ্চিম","North-west","उत्तर-पश्चिम"],["উত্তর","North","उत्तर"],["উত্তর-পূর্ব","North-east","उत्तर-पूर्व"]
+].sort((a,b)=>b[0].length-a[0].length);
+function tr(s){if(LANG==="bn")return s;const i=LANG==="en"?1:2;let o=String(s);for(const r of ROWS)if(o.includes(r[0]))o=o.split(r[0]).join(r[i]);return o}
+function applyLang(){const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){if(n.__bn!==undefined&&n.__t===n.data){const t=tr(n.__bn);if(t!==n.data){n.data=t;n.__t=t}}else{n.__bn=n.data;const t=tr(n.data);n.__t=t;if(t!==n.data)n.data=t}}}
+const _ft=ctx.fillText.bind(ctx);ctx.fillText=(t,x,y)=>_ft(tr(t),x,y);
+$("lang").onchange=()=>{LANG=$("lang").value;document.documentElement.lang=LANG;applyLang()};
+setInterval(applyLang,400);
+function say(e,t){const s=tr(t);G.chat.push({n:e.name,t:s,u:G.t});if(G.chat.length>5)G.chat.shift();
+ if(voiceOn&&e!==G.p&&window.speechSynthesis){try{const u=new SpeechSynthesisUtterance(s);u.lang=LC[LANG];speechSynthesis.speak(u)}catch(_){}}}
+const QC=[["এদিকে এসো","ঠিক আছে!"],["সাহায্য চাই!","আসছি!"],["শত্রু আছে!","বুঝেছি, সাবধান!"],["ধন্যবাদ!","স্বাগতম!"]];
+function qchat(i){if(!G||G.over||G.shown)return;const p=G.p;say(p,QC[i][0]);
+ const al=G.ents.filter(e=>e.hp>0&&e.team===p.team&&e!==p);if(!al.length)return;
+ setTimeout(()=>G&&say(al[Math.random()*al.length|0],QC[i][1]),700);
+ if(i<2)al.forEach(b=>{b.g={x:p.x+rand(-70,70),y:p.y+rand(-70,70)};b.t=6})}
+const qc=document.createElement("div");qc.className="qc";
+qc.innerHTML=QC.map((q,i)=>`<button data-q="${i}">${i+1}. ${q[0]}</button>`).join("")+`<button id="voiceBtn">ভয়েস: চালু</button>`;
+document.querySelector(".ctl").after(qc);
+qc.onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="voiceBtn"){voiceOn=!voiceOn;b.textContent="ভয়েস: "+(voiceOn?"চালু":"বন্ধ")}else qchat(+b.dataset.q)};
+applyLang();
+</script>
+</body>
+</html>

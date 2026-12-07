@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Apps SG – ব্যাটেল রয়্যাল (কাস্টম রুম)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <canvas id="game" width="900" height="600"></canvas>
+  <div class="overlay" id="overlay">
+    <h2 id="ovTitle">ব্যাটেল রয়্যাল – কাস্টম রুম</h2>
+    <p id="ovText">জোন ছোট হচ্ছে। অস্ত্র কুড়ান, গাড়ি চালান, শেষ পর্যন্ত টিকে থাকুন।<br><b>চলা:</b> WASD · <b>গুলি:</b> মাউস ক্লিক · <b>রিলোড:</b> R · <b>মেডকিট:</b> H · <b>গাড়িতে চড়া/নামা:</b> E · <b>বিরতি:</b> P · <b>টিম চ্যাট:</b> 1–4 · <b>জিপলাইন:</b> E</p>
+    <div class="room" id="room">
+      <label for="pname">আপনার নাম</label><input id="pname" maxlength="12" value="Player">
+      <label for="mode">মোড</label><select id="mode"><option value="solo">সিঙ্গেল (একা)</option><option value="duo">ডুয়েল (২ জনের টিম)</option><option value="squad" selected>স্কোয়াড (৪ জনের টিম)</option></select>
+      <label for="total">মোট খেলোয়াড়</label><select id="total"><option value="12">১২ জন</option><option value="24" selected>২৪ জন</option><option value="40">৪০ জন</option><option value="50">৫০ জন</option></select>
+      <label for="veh">গাড়ির সংখ্যা</label><select id="veh"><option value="0">নেই</option><option value="9">কম</option><option value="18" selected>স্বাভাবিক</option><option value="30">বেশি</option></select>
+      <label for="loot">লুট পরিমাণ</label><select id="loot"><option value="0.6">কম</option><option value="1" selected>স্বাভাবিক</option><option value="1.6">বেশি</option></select>
+      <label for="zone">জোন গতি</label><select id="zone"><option value="1.5">ধীর</option><option value="1" selected>স্বাভাবিক</option><option value="0.6">দ্রুত</option></select>
+      <label for="diff">বটের দক্ষতা</label><select id="diff"><option value="0.5">সহজ</option><option value="0.8" selected>মাঝারি</option><option value="1.1">কঠিন</option></select>
+      <label for="sw">শুরুর অস্ত্র</label><select id="sw"><option value="pistol" selected>পিস্তল</option><option value="smg">SMG</option><option value="ar">অ্যাসল্ট রাইফেল</option><option value="shotgun">শটগান</option><option value="sniper">স্নাইপার</option></select>
+      <label for="hp">আপনার HP</label><select id="hp"><option value="100" selected>১০০</option><option value="150">১৫০</option><option value="200">২০০</option></select>
+      <label for="time">সময়</label><select id="time"><option value="day" selected>দিন</option><option value="night">রাত</option></select>
+      <label for="ammo">গুলির সংখ্যা</label><select id="ammo"><option value="lim" selected>সীমিত</option><option value="inf">অসীম</option></select>
+      <label for="lang">ভাষা</label><select id="lang"><option value="bn">বাংলা</option><option value="en">English</option><option value="hi">हिन्दी</option></select>
+    </div>
+    <button id="startBtn">রুমে যোগ দিন</button>
+  </div>
+</div>
+<div class="ctl">
+  <div class="pad">
+    <span></span><button data-k="up" aria-label="উপরে">▲</button><span></span>
+    <button data-k="left" aria-label="বামে">◀</button><button data-k="down" aria-label="নিচে">▼</button><button data-k="right" aria-label="ডানে">▶</button>
+  </div>
+  <div class="tools"><button id="pauseBtn">বিরতি</button><button id="muteBtn">শব্দ: চালু</button></div>
+  <div class="act"><button class="fire" data-k="fire">গুলি</button><button data-k="reload">রিলোড</button><button data-k="heal">মেডকিট</button><button class="use" data-k="use">গাড়িতে চড়ুন / নামুন</button></div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>

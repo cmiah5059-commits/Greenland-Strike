@@ -1,0 +1,26 @@
+:root{--bg:#0a1418;--ink:#f4efe0;--accent:#ffb02e;--panel:#18313a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans Bengali",sans-serif}
+body{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;user-select:none}
+.wrap{position:relative;width:100%;max-width:960px}
+canvas{width:100%;aspect-ratio:3/2;border-radius:10px;display:block;background:#123;touch-action:none;cursor:crosshair}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;background:rgba(5,14,18,.94);border-radius:10px;text-align:center;padding:14px;overflow:auto}
+.overlay>*:first-child{margin-top:auto}.overlay>*:last-child{margin-bottom:auto}
+.overlay.hide{display:none}
+.overlay h2{margin:0;font-size:24px}
+.overlay p{margin:0;max-width:62ch;line-height:1.6;font-size:13px}
+.room{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px 12px;align-items:center;background:var(--panel);padding:12px 16px;border-radius:12px;text-align:left;font-size:13px}
+@media(max-width:700px){.room{grid-template-columns:auto 1fr}}
+.room input,.room select{font:inherit;padding:6px 8px;border-radius:8px;border:1px solid #3d6572;background:#0f2229;color:var(--ink);min-width:130px}
+button{font:inherit;border:0;border-radius:12px;background:var(--accent);color:#2b1700;padding:10px 26px;cursor:pointer;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ctl{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:960px;gap:10px}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px}
+.pad button,.act button{height:48px;font-size:18px;padding:0;background:var(--panel);color:var(--ink);border:1px solid #3d6572;font-weight:400;touch-action:none}
+.pad button:active,.act button:active{background:var(--accent);color:#2b1700}
+.act{display:grid;grid-template-columns:repeat(2,86px);gap:6px}
+.act .fire{background:#c0392b;color:#fff;grid-column:1/-1;height:52px}
+.act .use{grid-column:1/-1;font-size:14px}
+.tools{display:flex;flex-direction:column;gap:6px}
+.tools button{background:var(--panel);color:var(--ink);padding:6px 12px;font-size:14px;font-weight:400}
+.qc{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:960px}.qc button{background:var(--panel);color:var(--ink);padding:6px 10px;font-size:13px;font-weight:400;border:1px solid #3d6572}
